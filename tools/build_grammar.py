@@ -211,13 +211,13 @@ R["parameters"] = {
     "endCaptures": {"0": {"name": "punctuation.definition.parameters.end" + S}},
     "patterns": [
         {"include": "#comments"},
-        {"name": "storage.modifier.mut" + S, "match": kw(["mut"])},
         {"match": r"(?:(?<=[(,])|^)\s*(?:(mut)\s+)?(self)" + NE,
          "captures": {"1": {"name": "storage.modifier.mut" + S},
                       "2": {"name": "variable.language.self" + S}}},
         {"match": r"(?:(?<=[(,])|^)\s*(?:(mut)\s+)?(" + ID + ")" + NE,
          "captures": {"1": {"name": "storage.modifier.mut" + S},
                       "2": {"name": "variable.parameter" + S}}},
+        {"name": "storage.modifier.mut" + S, "match": kw(["mut"])},
         {"include": "#annotation"},
         {"name": "keyword.operator.assignment" + S, "match": r"=(?![=>])"},
         {"name": "punctuation.separator.parameters" + S, "match": ","},
@@ -476,5 +476,6 @@ R["punctuation"] = {"patterns": [
     {"name": "punctuation.section.parens.end" + S, "match": r"\)"},
 ]}
 
-json.dump(g, open(sys.argv[1], "w"), indent=2, ensure_ascii=False)
-open(sys.argv[1], "a").write("\n")
+with open(sys.argv[1], "w", encoding="utf-8") as out:
+    json.dump(g, out, indent=2, ensure_ascii=False)
+    out.write("\n")
