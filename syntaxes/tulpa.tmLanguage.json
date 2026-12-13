@@ -534,10 +534,6 @@
           "include": "#comments"
         },
         {
-          "name": "storage.modifier.mut.tulpa",
-          "match": "(?:(?<=\\.\\.)|(?<!\\.))(?<![\\p{L}\\p{M}\\p{N}_])(?:mut)(?![\\p{L}\\p{M}\\p{N}_'])"
-        },
-        {
           "match": "(?:(?<=[(,])|^)\\s*(?:(mut)\\s+)?(self)(?![\\p{L}\\p{M}\\p{N}_'])",
           "captures": {
             "1": {
@@ -558,6 +554,10 @@
               "name": "variable.parameter.tulpa"
             }
           }
+        },
+        {
+          "name": "storage.modifier.mut.tulpa",
+          "match": "(?:(?<=\\.\\.)|(?<!\\.))(?<![\\p{L}\\p{M}\\p{N}_])(?:mut)(?![\\p{L}\\p{M}\\p{N}_'])"
         },
         {
           "include": "#annotation"
