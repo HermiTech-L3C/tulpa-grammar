@@ -77,6 +77,9 @@
           "include": "#primed"
         },
         {
+          "include": "#match"
+        },
+        {
           "include": "#keywords"
         },
         {
@@ -96,6 +99,9 @@
         },
         {
           "include": "#function-call"
+        },
+        {
+          "include": "#dict"
         },
         {
           "include": "#block"
@@ -1017,6 +1023,60 @@
         }
       }
     },
+    "match": {
+      "begin": "(?:(?<=\\.\\.)|(?<!\\.))(?<![\\p{L}\\p{M}\\p{N}_])(match)(?![\\p{L}\\p{M}\\p{N}_'])",
+      "end": "(?<=\\})",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.conditional.tulpa"
+        }
+      },
+      "patterns": [
+        {
+          "name": "meta.match.body.tulpa",
+          "begin": "\\{",
+          "end": "\\}",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.section.block.begin.tulpa"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.section.block.end.tulpa"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#comments"
+            },
+            {
+              "name": "meta.match.patterns.tulpa",
+              "begin": "(?:^|(?<=[{,]))\\s*(?=[^\\n]*?=>)(?!\\s*(?:=>|\\}))",
+              "end": "(?=\\bif\\b|=>)",
+              "patterns": [
+                {
+                  "include": "#comments"
+                },
+                {
+                  "name": "punctuation.separator.alternation.tulpa",
+                  "match": "\\|(?!\\|)"
+                },
+                {
+                  "include": "#expression"
+                }
+              ]
+            },
+            {
+              "include": "#statements"
+            }
+          ]
+        },
+        {
+          "include": "#expression"
+        }
+      ]
+    },
     "keywords": {
       "patterns": [
         {
@@ -1102,8 +1162,9 @@
       ]
     },
     "macro-call": {
-      "match": "(?:(?<=\\.\\.)|(?<!\\.))(?<![\\p{L}\\p{M}\\p{N}_])(?:((?:unwrap_or_default|time_execution|define_macro|define_test|log_message|simple_loop|assert_eq|println|format|repeat|every|print|dbg|vec))|([\\p{L}_][\\p{L}\\p{M}\\p{N}_]*))\\s*(!)(?=\\s*\\()",
-      "captures": {
+      "begin": "(?:(?<=\\.\\.)|(?<!\\.))(?<![\\p{L}\\p{M}\\p{N}_])(?:((?:unwrap_or_default|time_execution|define_macro|define_test|log_message|simple_loop|assert_eq|println|format|repeat|every|print|dbg|vec))|([\\p{L}_][\\p{L}\\p{M}\\p{N}_]*))\\s*(!)\\s*(\\()",
+      "end": "\\)",
+      "beginCaptures": {
         "1": {
           "name": "support.function.macro.tulpa"
         },
@@ -1112,8 +1173,44 @@
         },
         "3": {
           "name": "punctuation.definition.macro.tulpa"
+        },
+        "4": {
+          "name": "punctuation.section.parens.begin.tulpa"
         }
-      }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.parens.end.tulpa"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "begin": "(?:(?<=[(,])|^)\\s*(\\{)",
+          "end": "\\}",
+          "name": "meta.block.tulpa",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.section.block.begin.tulpa"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.section.block.end.tulpa"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#statements"
+            }
+          ]
+        },
+        {
+          "include": "#expression"
+        }
+      ]
     },
     "path": {
       "match": "(?<![\\p{L}\\p{M}\\p{N}_])([\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)\\s*(::)\\s*([\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)",
@@ -1169,6 +1266,14 @@
           }
         },
         {
+          "match": "(?:(?<=\\.\\.)|(?<!\\.))(?<![\\p{L}\\p{M}\\p{N}_])(\\p{Lu}[\\p{L}\\p{M}\\p{N}_]*)(?=\\()",
+          "captures": {
+            "1": {
+              "name": "entity.name.type.constructor.tulpa"
+            }
+          }
+        },
+        {
           "match": "(?:(?<=\\.\\.)|(?<!\\.))(?<![\\p{L}\\p{M}\\p{N}_])([\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(?=\\()",
           "captures": {
             "1": {
@@ -1194,6 +1299,26 @@
       },
       "patterns": [
         {
+          "include": "#statements"
+        }
+      ]
+    },
+    "dict": {
+      "name": "meta.dict.tulpa",
+      "begin": "(?:(?<=[=(\\[,:])|(?<=\\breturn))\\s*(\\{)",
+      "end": "\\}",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.section.dict.begin.tulpa"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.dict.end.tulpa"
+        }
+      },
+      "patterns": [
+        {
           "match": "(?:^|(?<=[{,]))\\s*([\\p{L}_][\\p{L}\\p{M}\\p{N}_]*)(?![\\p{L}\\p{M}\\p{N}_'])\\s*(:)(?!:)",
           "captures": {
             "1": {
@@ -1205,7 +1330,11 @@
           }
         },
         {
-          "include": "#statements"
+          "name": "punctuation.separator.key-value.tulpa",
+          "match": ":(?!:)"
+        },
+        {
+          "include": "#expression"
         }
       ]
     },
