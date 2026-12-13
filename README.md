@@ -45,8 +45,13 @@ The script needs only the Python standard library.
 - Every regex compiles with PCRE using the flags Linguist's `grammar-compiler` uses (`PCRE_DUPNAMES | PCRE_UTF8 | PCRE_NEWLINE_ANYCRLF`). All 145 compile with no structural errors.
 - Tokenizing all 154 real Tulpa files with `vscode-textmate` leaves every begin/end region closed at end of file, and no line takes more than 50 ms.
 
+## How ambiguous spots are handled
+
+- `|` between `match` arm patterns (`0 | 1 => …`) is scoped `punctuation.separator.alternation`. In a guard (`if a | b`) or arm body it stays bitwise or.
+- `{` after `=`, `(`, `[`, `,`, `:` or `return` opens a dict literal (`meta.dict`, with `name:` keys scoped `variable.other.key`). Anywhere else it opens a block (`meta.block`). A `{` argument to a macro, as in `every!(100[ms], { … })`, is a block, as the parser reads it.
+- A capitalized name followed by `(` is scoped `entity.name.type.constructor`, since that's a struct constructor in nearly all Tulpa code.
+
 ## Known limits
 
-- `|` in a `match` arm (`0 | 1 => …`) is scoped as an operator, the same as bitwise or. Only the parser can tell them apart.
-- A `{ … }` block and a dict literal share `meta.block`. Inside it, `name:` at the start of an entry is scoped as a dict key.
-- Names starting with a capital letter followed by `(` are scoped as function calls. Struct constructors look exactly like calls.
+- A dict whose `{` starts a new line (`let cfg =` then `{` on the next line) is scoped as a block. The grammar only sees one line at a time.
+- A call to a function whose name starts with a capital letter, such as `Action(…)`, is scoped as a constructor.

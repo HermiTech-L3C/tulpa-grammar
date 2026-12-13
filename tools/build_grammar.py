@@ -65,6 +65,7 @@ R["expression"] = {"patterns": [
     {"include": "#lambda"},
     {"include": "#function"},
     {"include": "#primed"},
+    {"include": "#match"},
     {"include": "#keywords"},
     {"include": "#macro-call"},
     {"include": "#path"},
@@ -72,6 +73,7 @@ R["expression"] = {"patterns": [
     {"include": "#constants"},
     {"include": "#self"},
     {"include": "#function-call"},
+    {"include": "#dict"},
     {"include": "#block"},
     {"include": "#paren-group"},
     {"include": "#bracket-group"},
@@ -369,6 +371,31 @@ R["catch"] = {
                  "2": {"name": "variable.parameter.exception" + S}}}
 
 # ---------------------------------------------------------------- keywords (lexer.rs KEYWORDS)
+# match subject { pat | pat if guard => body, ... } (parser.rs match_rest)
+R["match"] = {
+    "begin": f"{NODOT}{NB}(match){NE}",
+    "end": r"(?<=\})",
+    "beginCaptures": {"1": {"name": "keyword.control.conditional" + S}},
+    "patterns": [
+        {"name": "meta.match.body" + S,
+         "begin": r"\{", "end": r"\}",
+         "beginCaptures": {"0": {"name": "punctuation.section.block.begin" + S}},
+         "endCaptures": {"0": {"name": "punctuation.section.block.end" + S}},
+         "patterns": [
+             {"include": "#comments"},
+             # an arm's patterns run from the start of the arm to its guard or =>
+             {"name": "meta.match.patterns" + S,
+              "begin": r"(?:^|(?<=[{,]))\s*(?=[^\n]*?=>)(?!\s*(?:=>|\}))",
+              "end": r"(?=\bif\b|=>)",
+              "patterns": [
+                  {"include": "#comments"},
+                  {"name": "punctuation.separator.alternation" + S, "match": r"\|(?!\|)"},
+                  {"include": "#expression"},
+              ]},
+             {"include": "#statements"},
+         ]},
+        {"include": "#expression"},
+    ]}
 R["keywords"] = {"patterns": [
     {"name": "keyword.control.conditional" + S, "match": kw(["if", "elif", "else", "match"])},
     {"name": "keyword.control.loop" + S, "match": kw(["while", "for", "loop", "break", "continue"])},
@@ -396,11 +423,24 @@ R["constants"] = {"patterns": [
     {"name": "variable.other.constant" + S, "match": f"{NODOT}{NB}\\p{{Lu}}[\\p{{Lu}}\\p{{N}}_]*{NE}(?!\\s*\\()"},
 ]}
 R["macro-call"] = {
-    # name!(...) (parser.rs primary): builtin or define_macro! macros
-    "match": f"{NODOT}{NB}(?:({alt(BUILTIN_MACROS)})|({ID}))\\s*(!)(?=\\s*\\()",
-    "captures": {"1": {"name": "support.function.macro" + S},
-                 "2": {"name": "entity.name.function.macro" + S},
-                 "3": {"name": "punctuation.definition.macro" + S}}}
+    # name!(...) (parser.rs primary): builtin or define_macro! macros. A `{` argument is a block
+    # (MacroArg::Block), not a dict, so it gets its own rule ahead of #expression.
+    "begin": f"{NODOT}{NB}(?:({alt(BUILTIN_MACROS)})|({ID}))\\s*(!)\\s*(\\()",
+    "end": r"\)",
+    "beginCaptures": {"1": {"name": "support.function.macro" + S},
+                      "2": {"name": "entity.name.function.macro" + S},
+                      "3": {"name": "punctuation.definition.macro" + S},
+                      "4": {"name": "punctuation.section.parens.begin" + S}},
+    "endCaptures": {"0": {"name": "punctuation.section.parens.end" + S}},
+    "patterns": [
+        {"include": "#comments"},
+        {"begin": r"(?:(?<=[(,])|^)\s*(\{)", "end": r"\}",
+         "name": "meta.block" + S,
+         "beginCaptures": {"1": {"name": "punctuation.section.block.begin" + S}},
+         "endCaptures": {"0": {"name": "punctuation.section.block.end" + S}},
+         "patterns": [{"include": "#statements"}]},
+        {"include": "#expression"},
+    ]}
 R["path"] = {
     # Module::member (parser.rs primary, Expr::Path)
     "match": f"{NB}({ID})\\s*(::)\\s*({ID})",
@@ -419,6 +459,10 @@ R["member"] = {"patterns": [
 R["function-call"] = {"patterns": [
     {"match": f"{NODOT}{NB}({alt(BUILTIN_FNS)})(?=\\()",
      "captures": {"1": {"name": "support.function.builtin" + S}}},
+    # Capitalized calls are struct constructors in nearly all Tulpa code (123 of 140 such calls in the
+    # Tulpa and .RAV IDE repositories); the parser can't tell them from a capitalized function either.
+    {"match": f"{NODOT}{NB}(\\p{{Lu}}[\\p{{L}}\\p{{M}}\\p{{N}}_]*)(?=\\()",
+     "captures": {"1": {"name": "entity.name.type.constructor" + S}}},
     {"match": f"{NODOT}{NB}({ID})(?=\\()",
      "captures": {"1": {"name": "entity.name.function" + S}}},
 ]}
@@ -428,12 +472,21 @@ R["block"] = {
     "begin": r"\{", "end": r"\}",
     "beginCaptures": {"0": {"name": "punctuation.section.block.begin" + S}},
     "endCaptures": {"0": {"name": "punctuation.section.block.end" + S}},
+    "patterns": [{"include": "#statements"}]}
+# A `{` in value position is a dict literal (parser.rs primary, Expr::Dict): after `=`, `(`, `[`, `,`, `:`
+# or `return`. Everywhere else (after `)`, `else`, `=>`, a condition, ...) it opens a block.
+R["dict"] = {
+    "name": "meta.dict" + S,
+    "begin": r"(?:(?<=[=(\[,:])|(?<=\breturn))\s*(\{)", "end": r"\}",
+    "beginCaptures": {"1": {"name": "punctuation.section.dict.begin" + S}},
+    "endCaptures": {"0": {"name": "punctuation.section.dict.end" + S}},
     "patterns": [
-        # dict-literal key: {port: "/dev/tty0"}
+        # key: value, with a bare name as the key ({port: "/dev/tty0"})
         {"match": r"(?:^|(?<=[{,]))\s*(" + ID + r")(?![\p{L}\p{M}\p{N}_'])\s*(:)(?!:)",
          "captures": {"1": {"name": "variable.other.key" + S},
-                        "2": {"name": "punctuation.separator.key-value" + S}}},
-        {"include": "#statements"},
+                      "2": {"name": "punctuation.separator.key-value" + S}}},
+        {"name": "punctuation.separator.key-value" + S, "match": r":(?!:)"},
+        {"include": "#expression"},
     ]}
 R["paren-group"] = {
     "begin": r"\(", "end": r"\)",
